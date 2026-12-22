@@ -24,12 +24,12 @@ A co-op pixel-art heist game for 1 to 4 players, in the browser. Sneak in, crack
 
 If the alarm goes off the clock drops and police arrive. Teammates can free anyone who is caught.
 
-| Role | Sees through walls | Power |
+| Role | Edge | Power |
 | --- | --- | --- |
-| Hacker | Cameras and lasers | Blackout: cameras and lasers off for 8 seconds |
-| Lookout | Guards | Rubber duck: guards go and check the noise |
-| Safecracker | Loot | Confetti pop: dazes nearby guards |
-| Driver | (sees all pickup spots on the blueprint, like everyone) | Calls the van to the nearest pickup spot |
+| Hacker | Sees cameras and lasers through walls, hacks fast | Blackout: cameras and lasers off for 8 seconds |
+| Lookout | Sees guards through walls | Rubber duck: guards go and check the noise |
+| Safecracker | Sees loot through walls, easier dials | Confetti pop: dazes nearby guards |
+| Driver | Faster, carries 50% more | Calls the van to the nearest pickup spot |
 
 You can swap to any role nobody else is using at any time, so solo works with all four.
 
