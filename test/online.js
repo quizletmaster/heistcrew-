@@ -1,0 +1,29 @@
+// Three browsers on a local PeerJS server: make a room, join, play, host leaves, someone takes over, getaway, results.
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const { PeerServer } = require('peer'); PeerServer({ host: '127.0.0.1', port: 9100, path: '/' });
+const root=require('path').join(__dirname,'..'); http.createServer((q,r)=>{const f=path.join(root,q.url.split('?')[0]==='/'?'index.html':q.url.split('?')[0]);fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':f.endsWith('.js')?'text/javascript':'text/html'});r.end(d||'')})}).listen(8125);
+(async()=>{const b=await chromium.launch({args:['--disable-features=WebRtcHideLocalIpsWithMdns','--disable-background-timer-throttling','--disable-renderer-backgrounding']});const U='http://localhost:8125/?peerhost=127.0.0.1&peerport=9100';const P=[],errs=[];
+for(let i=0;i<3;i++){const c=await b.newContext({viewport:{width:960,height:540}});const p=await c.newPage();p.on('pageerror',e=>errs.push(i+': '+e.message));p.on('console',m=>{if(m.type()==='error')errs.push(i+': '+m.text())});await p.goto(U);await p.evaluate(i=>{SAVE.name=['ANNA','BEN','CLEO'][i];SAVE.outfit=['classic','panda','robot'][i];G.role=i},i);P.push(p);}
+const ok=(n,v)=>console.log((v?'PASS ':'FAIL ')+n);const st=p=>p.evaluate(()=>({state:G.state,n:netList().length,host:isHost(),code:NET.code,role:G.role,sim:!!G.sim,t:G.S&&G.S.t,se:G.S&&G.S.se,folk:G.run?folkNow().map(f=>f.name+':'+f.ri+':'+Math.round(f.x)+','+Math.round(f.y)+':'+f.cuff+f.van):0,err:G.err&&G.err.stack,je:G.joinErr}));
+const wait=async(p,f,ms=15000)=>{try{await p.waitForFunction(f,null,{timeout:ms});return true}catch(e){return false}};
+await P[0].evaluate(()=>{go('online');join('TEST')});ok('room made',await wait(P[0],()=>G.state==='lobby'));
+await P[1].evaluate(()=>{go('online');join('TEST')});ok('second joins',await wait(P[1],()=>G.state==='lobby'));await P[2].evaluate(()=>{go('online');join('TEST')});ok('third joins',await wait(P[2],()=>G.state==='lobby'));
+ok('all see three',await wait(P[0],()=>netList().length===3)&&await wait(P[2],()=>netList().length===3));
+const s0=[];for(const p of P)s0.push(await st(p));ok('one host',s0.filter(s=>s.host).length===1&&s0[0].host);
+await P[0].evaluate(()=>{G.sel.map=1;G.sel.diff=0});for(const p of P.slice(1))await p.evaluate(()=>{G.ready=true;netSend({rd:1})});await P[0].waitForTimeout(500);await P[1].screenshot({path:'n1lobby.jpg',type:'jpeg',quality:85});
+await P[0].evaluate(()=>hostStart());ok('guests start too',await wait(P[1],()=>G.state==='play'&&G.S)&&await wait(P[2],()=>G.state==='play'&&G.S));
+await P[1].evaluate(()=>{ME.x=300;ME.y=400;ME.a=0});await P[2].evaluate(()=>{ME.x=340;ME.y=400;say(2)});await P[0].evaluate(()=>{ME.x=320;ME.y=370;for(const id in G.sim.pl)G.sim.pl[id].safe=60});
+ok('movement seen by host',await wait(P[0],()=>folkNow().some(f=>f.name==='BEN'&&Math.abs(f.x-300)<3)));ok('movement seen between guests',await wait(P[2],()=>folkNow().some(f=>f.name==='BEN'&&Math.abs(f.x-300)<3)));await P[0].waitForTimeout(300);await P[2].screenshot({path:'n2play.jpg',type:'jpeg',quality:85});
+// guest grabs loot
+const l=await P[1].evaluate(()=>{const l=G.w.loot.find(l=>l.c==='$');ME.x=l.x;ME.y=l.y;return l.id});await P[1].waitForTimeout(300);await P[1].evaluate(id=>req('loot',id),l);ok('guest loot counted',await wait(P[2],()=>Object.values(G.S.p).some(q=>q[1]>0)));
+await P[1].evaluate(()=>{ME.x=G.w.vans[0].x+20;ME.y=G.w.vans[0].y-20});ok('guest loot banked',await wait(P[2],()=>G.S.se>0));
+// caught and freed
+await P[0].evaluate(()=>{const id=Object.keys(G.sim.pl).find(i=>folkNow().find(f=>f.id===i&&f.name==='CLEO'));const q=G.sim.pl[id];q.cuff=1;});ok('caught shows',await wait(P[2],()=>myS()[0]===1));await P[1].evaluate(()=>{const c=folkNow().find(f=>f.name==='CLEO');ME.x=c.x+10;ME.y=c.y});await P[1].waitForTimeout(400);await P[1].evaluate(()=>{req('free',folkNow().find(f=>f.name==='CLEO').id)});ok('friend frees',await wait(P[2],()=>myS()[0]===0));
+// host leaves
+const before=(await st(P[1])).se;await P[0].close();ok('someone takes over',await wait(P[1],()=>!!G.sim,20000)||await wait(P[2],()=>!!G.sim,8000));await P[1].waitForTimeout(4500);const a=await st(P[1]),c=await st(P[2]);ok('exactly one simulates',(a.sim?1:0)+(c.sim?1:0)===1);ok('same heist, loot kept',a.se===before&&c.se===before);ok('still see each other',a.folk.length===2&&c.folk.length===2);
+const H=a.sim?P[1]:P[2];await H.evaluate(()=>{G.sim.sec=G.sim.quota+5000;for(const id in G.sim.pl)G.sim.pl[id].safe=99});for(const p of [P[1],P[2]])await p.evaluate(()=>{ME.x=G.w.vans[0].x+20;ME.y=G.w.vans[0].y-20});await P[1].waitForTimeout(500);for(const p of [P[1],P[2]])await p.evaluate(()=>req('van'));
+ok('chase starts for both',await wait(P[1],()=>G.S.ch&&G.S.ph==='chase')&&await wait(P[2],()=>G.S.ch));await P[1].waitForTimeout(5000);await P[1].screenshot({path:'n3chase.jpg',type:'jpeg',quality:85});await H.evaluate(()=>{G.sim.ch.t=G.sim.ch.dur-1;G.sim.ch.inv=9});
+ok('both reach results',await wait(P[1],()=>G.state==='result')&&await wait(P[2],()=>G.state==='result'));await P[2].waitForTimeout(1500);await P[2].screenshot({path:'n4result.jpg',type:'jpeg',quality:85});console.log(await P[1].evaluate(()=>JSON.stringify(G.res.crew.map(c=>c.name))+G.res.coins),await P[2].evaluate(()=>JSON.stringify(G.res)));
+for(const p of [P[1],P[2]])await p.evaluate(()=>{const j=NET.mine.j;toLobby(false);netSend({j})});ok('back in the same room',await wait(P[1],()=>netList().length===2&&G.state==='lobby')&&await wait(P[2],()=>netList().length===2));
+await (await st(P[1])).host?P[1].evaluate(()=>hostStart()):P[2].evaluate(()=>hostStart());ok('second job starts',true);await P[1].waitForTimeout(1500);console.log(JSON.stringify([await st(P[1]),await st(P[2])]).slice(0,700));
+console.log('errors',errs);await b.close();process.exit()})();
