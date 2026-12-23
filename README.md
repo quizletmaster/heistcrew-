@@ -2,10 +2,11 @@
 
 A co-op pixel-art heist game for 1 to 4 players, in the browser. Sneak in, crack the vault, load the van, survive the chase, and spend your cut in the store.
 
-**Play:** https://quizletmaster.github.io/heistcrew/ (after GitHub Pages is switched on, see below)
+**Play:** https://quizletmaster.github.io/heistcrew-/ (after GitHub Pages is switched on, see below)
 
 ![Title screen](screenshots/1-title.png)
 ![Four players in the casino](screenshots/3-casino.png)
+![On the catwalk of the moving train](screenshots/9-snowcap-express.png)
 ![Alarm in the Gold Reserve](screenshots/5-gold-reserve-alarm.png)
 ![The getaway](screenshots/8-getaway.png)
 
@@ -32,6 +33,25 @@ If the alarm goes off the clock drops and police arrive. Teammates can free anyo
 | Driver | Faster, carries 50% more | Calls the van to the nearest pickup spot |
 
 You can swap to any role nobody else is using at any time, so solo works with all four.
+
+## Maps
+
+| Map | Danger | What is different |
+| --- | --- | --- |
+| Maple St. Savings | 1 | A small bank, good for a first job |
+| Lucky Lobster Casino | 2 | A big open floor |
+| Museum of Shiny Things | 3 | Lasers and lots of small treasures |
+| Byte Tower | 4 | Glass walls and cameras |
+| The Snowcap Express | 4 | A moving train. Go through the carriages past the guards, or along the outside catwalk. Tunnels knock you flat if you are still out there, so step inside when the whistle blows. Guards see half as far in a tunnel. |
+| The Gold Reserve | 5 | Two vaults |
+
+## Leaderboard
+
+Three boards: today's daily job, yesterday's, and the best haul on each map. Most money wins, and a tie goes to the faster run.
+
+There is no score server. Each player's browser keeps a copy of the board, and copies merge whenever players meet: in any online room, or after pressing **Get latest scores**, which connects to anyone else on the leaderboard screen at that moment. So you see the scores of people you have crossed paths with, directly or through someone else. Scores that make no sense are thrown away, but because they come from other people's browsers, a determined cheat could still fake one. A board that is always complete and harder to cheat needs a real database, such as Firebase, set up by an adult.
+
+Inside a Claude artifact there is also a shared database, so scores stay up when nobody is online.
 
 ## Controls
 
@@ -71,10 +91,10 @@ node test/maps.js          # checks that everything on every map can be reached
 - Maps, store items, roles and difficulty: `src/02-data.js`
 - Guards, cameras, alarm and chase: `src/04-sim.js`
 - Pixel art: `src/05-art.js`
-- `test/online.js` and `test/play.js` play the game in real browsers (they need `npm i playwright peer`)
+- Train scenery and tunnels: `src/06b-train.js`. Leaderboard: `src/07b-board.js`
+- `test/online.js`, `test/play.js` and `test/board.js` play the game in real browsers (they need `npm i playwright peer`)
 
 ## Ideas for later
 
-- More maps, for example a train or a cruise ship
-- A shared leaderboard for the daily job (needs a database)
+- More maps, for example a cruise ship
 - Computer-controlled crew mates

@@ -6,9 +6,9 @@ function buildWorld(def, seed) {
   const ix = (x, y) => y * W + x; w.ix = ix;
   let front = 0; for (const r of def.rooms) front = Math.max(front, r[1] + r[3]);
   w.front = front;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) w.floor[ix(x, y)] = y > front + 2 ? '~' : y > front ? '=' : 'q';
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) w.floor[ix(x, y)] = def.train ? '_' : y > front + 2 ? '~' : y > front ? '=' : 'q';
   const wall = (x, y, k) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const i = ix(x, y); w.wall[i] = k; w.solid[i] = 1; w.sight[i] = k === 1 ? 1 : 0; };
-  const chars = [];
+  const chars = []; if (def.train) w.solid.fill(1);
   def.rooms.forEach((r, n) => {
     const [rx, ry, rw, rh, fl, , , rows, , force] = r;
     for (let y = ry - 1; y <= ry + rh; y++) for (let x = rx - 1; x <= rx + rw; x++) {
@@ -18,6 +18,7 @@ function buildWorld(def, seed) {
     }
     rows.forEach((s, y) => [...s].forEach((c, x) => { if (c !== ' ' && x < rw && y < rh) chars.push([c, rx + x, ry + y]); }));
   });
+  for (const [dx, dy, dw, dh, ch] of def.decks || []) for (let y = dy; y < dy + dh; y++) for (let x = dx; x < dx + dw; x++) { const i = ix(x, y); if (!w.wall[i] && w.room[i] < 0 && w.floor[i] !== 'P') { w.solid[i] = 0; w.floor[i] = ch; } }
   const addDoor = (x, y, type) => {
     const i = ix(x, y); w.wall[i] = 0; w.solid[i] = 0; w.sight[i] = 0; w.door[i] = w.doors.length;
     const vert = !w.wall[ix(x - 1, y)] && w.door[ix(x - 1, y)] < 0;       // set properly after all doors exist
@@ -60,7 +61,9 @@ function buildWorld(def, seed) {
   w.cams = def.cams.map((c, k) => { const a = ANG[c[2]]; return { x: c[0] * T + 8 + Math.cos(a) * 9, y: c[1] * T + 8 + Math.sin(a) * 9, a, ph: k * 1.7, tx: c[0], ty: c[1] }; });
   w.key = w.keys.length ? w.keys[R() * w.keys.length | 0] : null;
   w.total = w.loot.reduce((a, l) => a + l.val, 0);
-  w.spawn = { x: w.vans[0].x + 34, y: w.vans[0].y - 22 };
+  const sp = def.spawn; w.spawn = sp ? { x: sp[0] * T + 8, y: sp[1] * T + 9 } : { x: w.vans[0].x + 34, y: w.vans[0].y - 22 };
+  w.spawnAt = k => sp ? { x: w.spawn.x, y: w.spawn.y + [0, 16, -16, 32][k % 4] } : { x: w.spawn.x + k * 16, y: w.spawn.y - (k % 2) * 8 };
+  w.copAt = v => def.cops ? { x: def.cops[0] * T + 8, y: def.cops[1] * T + 9 } : { x: v.x + 20, y: v.y - 20 };
   return w;
 }
 
@@ -128,3 +131,11 @@ function clearWalk(w, x0, y0, x1, y1) { const d = hyp(x1 - x0, y1 - y0), n = Mat
 const camAngle = (c, t) => c.a + Math.sin(t * 0.55 + c.ph) * 0.85;
 const laserOn = (g, t, long) => ((t + g * 1.3) % 4) < (long ? 3.1 : 2.5);
 const VIEW = { gr: 112, ga: 0.56, cr: 104, ca: 0.42 };           // guard and camera sight: range, half angle
+
+/* The train: a tunnel slides along it from the engine to the back. Everyone works it out from the shared clock. */
+const TRAIN = { v: 300, first: 17, every: 36, len: 1500 };
+function tunnelNow(w, t) { if (!w.def.train) return null; const n = Math.floor((t - TRAIN.first) / TRAIN.every); if (n < 0) return null; const l = w.W * T - (t - TRAIN.first - n * TRAIN.every) * TRAIN.v; return l + TRAIN.len < -60 ? null : [l, l + TRAIN.len]; }
+const inTunnel = (w, t, x) => { const k = tunnelNow(w, t); return !!k && x > k[0] && x < k[1]; };
+function tunnelEta(w, t, x) { if (!w.def.train) return 99; const d = (w.W * T - x) / TRAIN.v, n = Math.max(0, Math.ceil((t - TRAIN.first - d) / TRAIN.every)); return TRAIN.first + n * TRAIN.every + d - t; }
+const guardRange = (w, t, g) => VIEW.gr * (inTunnel(w, t, g.x) ? 0.55 : 1);
+const onCatwalk = (w, x, y) => w.floor[(y / T | 0) * w.W + (x / T | 0)] === 'Y';

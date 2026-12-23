@@ -1,12 +1,14 @@
 /* ---------- your side of the heist: input, moving, grabbing things, mini games, sound cues ---------- */
 const G = { state: 'title', t: 0, W: 480, H: 270, touch: false, keys: {}, tap: {}, msg: '', msgT: 0, sel: { map: 0, diff: 0 }, role: 0, sim: null, run: null, S: null, w: null, solo: true, daily: false, hostGone: 0, ready: false, res: null, joinErr: '', busy: '', field: 'code', codeIn: '', edit: false, toast(s) { G.msg = s; G.msgT = 3; } };
 const ME = { x: 0, y: 0, a: Math.PI / 2, mv: 0, hid: 0, rq: [], seq: 0, cd: [0, 0, 0, 0], hold: 0, tgt: null, mg: null, say: [0, 0], vx: 0.5, lean: 0, stepT: 0, noiseT: 0, trip: 0, pend: {}, slips: 0, swapT: 0, panel: false, map: false, oilT: 0, run: false };
-const TWIST_OF_DAY = () => { const d = new Date(), k = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(), R = rng(k * 7 + 3); R(); return { key: k, map: R() * MAPS.length | 0, tw: 1 + (R() * (TWISTS.length - 1) | 0), seed: k, diff: 1 }; };
+const dayKey = (off = 0) => { const n = new Date(), d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + off); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+function dailyOf(k) { const R = rng(k * 7 + 3); R(); return { key: k, map: R() * MAPS.length | 0, tw: 1 + (R() * (TWISTS.length - 1) | 0), seed: k, diff: 1 }; }
+const TWIST_OF_DAY = () => dailyOf(dayKey());
 function rolesOf(list) {                                  // nobody shares a role: first come, first served
   const used = new Set(), out = {}; for (const q of list) { let r = q.me ? G.role : num(q.p.rl, 0, 3, 0) | 0; if (used.has(r)) r = [0, 1, 2, 3].find(k => !used.has(k)); if (r == null) r = 0; used.add(r); out[q.id] = r; } return out;
 }
 const isHost = () => netList()[0].me;
-const base = () => ({ n: SAVE.name, o: SAVE.outfit, vn: SAVE.van, rl: G.role, rd: G.ready ? 1 : 0, sc: 'lobby', rid: null, bb: owns('bigbag') ? 1 : 0 });
+const base = () => ({ bd: BOARD.share(), n: SAVE.name, o: SAVE.outfit, vn: SAVE.van, rl: G.role, rd: G.ready ? 1 : 0, sc: 'lobby', rid: null, bb: owns('bigbag') ? 1 : 0 });
 function toLobby(solo, daily) { G.solo = solo; G.daily = !!daily; G.ready = false; G.sim = null; G.run = null; G.S = null; if (solo) netLeave(); NET.mine = Object.assign(NET.room ? NET.mine : { id: MYID, j: 1 }, base()); if (NET.room) netSend(Object.assign(base(), { run: null, S: null, p: null, rq: null, cm: null, vx: null })); go('lobby'); SND.mood = 'menu'; }
 function hostStart() {
   const L = netList(), dl = TWIST_OF_DAY();
@@ -16,10 +18,10 @@ function hostStart() {
 const okRun = r => r && typeof r === 'object' && typeof r.rid === 'string' && r.rid.length < 12 && MAPS[r.map] && DIFFS[r.diff] && Number.isInteger(r.seed) && TWISTS[r.tw] ? r : null;
 function begin(run, host) {
   G.role = rolesOf(netList())[MYID]; G.run = run; G.S = null; G.res = null; G.w = buildWorld(MAPS[run.map], run.seed); setupRender(G.w, run.tw);
-  G.sim = host ? SIM.make(run) : null; G.isSim = host; G.gv = []; G.clock = 0; G.lastEv = -1; G.fv = {}; G.ducks = []; G.acc = 0; G.netT = 0; G.ended = 0; G.hostGone = 0; G.road = null; G.cv = {}; G.flash = 0; G.alarmT = 0; G.endCrew = null; G.msgT = 0; G.ct = null; G.vx = null; G.cv = {};
-  const k = Math.max(0, netList().findIndex(q => q.me)); Object.assign(ME, { x: G.w.spawn.x + k * 16, y: G.w.spawn.y - (k % 2) * 8, a: -Math.PI / 2, mv: 0, hid: 0, rq: [], cd: [0, 0, 0, 0], hold: 0, tgt: null, mg: null, vx: 0.5, lean: 0, pend: {}, trip: 0, panel: false, map: false, oilT: 0, run: false, slips: netList().length === 1 ? [3, 1, 0][run.diff] : [1, 0, 0][run.diff] });
+  G.sim = host ? SIM.make(run) : null; G.isSim = host; G.gv = []; G.clock = 0; G.lastEv = -1; G.fv = {}; G.ducks = []; G.acc = 0; G.netT = 0; G.ended = 0; G.hostGone = 0; G.road = null; G.cv = {}; G.flash = 0; G.alarmT = 0; G.endCrew = null; ME.scr = 0; G.etaWas = 99; G.wasT = false; G.msgT = 0; G.ct = null; G.vx = null; G.cv = {};
+  const k = Math.max(0, netList().findIndex(q => q.me)); const sp = G.w.spawnAt(k); Object.assign(ME, { x: sp.x, y: sp.y, stun: 0, a: -Math.PI / 2, mv: 0, hid: 0, rq: [], cd: [0, 0, 0, 0], hold: 0, tgt: null, mg: null, vx: 0.5, lean: 0, pend: {}, trip: 0, panel: false, map: false, oilT: 0, run: false, slips: netList().length === 1 ? [3, 1, 0][run.diff] : [1, 0, 0][run.diff] });
   if (host) G.S = SIM.snap(G.sim);
-  const pos = { p: [ME.x, ME.y, 0, 0, 0], rq: [], sc: 'play', rid: run.rid, rl: G.role, vx: null };
+  const pos = { bd: null, p: [ME.x, ME.y, 0, 0, 0], rq: [], sc: 'play', rid: run.rid, rl: G.role, vx: null };
   netSend(host ? Object.assign(pos, { run, S: G.S }) : Object.assign(pos, { run: null, S: null })); if (!NET.room) Object.assign(NET.mine, pos);
   go('play'); SND.mood = 'sneak'; SND.step = 0; SFX.van();
 }
@@ -72,14 +74,15 @@ function events(S, folk) {
     if (id <= G.lastEv) continue; G.lastEv = id; const mine = who === MYID, near = hyp(x - ME.x, y - ME.y) < 260, nm = (folk.find(f => f.id === who) || {}).name || '';
     if (k === 'loot') { if (near) { SFX.loot(); pop(x, y - 20, money(v), '#ffe08a'); burst(x, y, 8, ['#ffd23a', '#8fe09a', '#fff']); } }
     else if (k === 'drop') { SFX.drop(); pop(x, y - 26, '+' + money(v), '#7dff9a'); burst(x, y, 16, ['#8fe09a', '#4aa35e', '#ffd23a']); }
-    else if (k === 'alarm') { SFX.spot(); RD.shake = 0.6; G.toast({ laser: 'LASER TRIPPED! ', camera: 'CAUGHT ON CAMERA! ', guard: 'A GUARD CALLED IT IN! ', time: 'THE NIGHT SHIFT IS HERE! ' }[v] + 'ALARM!'); SND.mood = 'loud'; SND.step = 0; }
+    else if (k === 'alarm') { SFX.spot(); RD.shake = 0.6; G.toast({ laser: 'LASER TRIPPED! ', camera: 'CAUGHT ON CAMERA! ', guard: 'A GUARD CALLED IT IN! ', time: G.w.def.train ? 'THEY RADIOED AHEAD! ' : 'THE NIGHT SHIFT IS HERE! ' }[v] + 'ALARM!'); SND.mood = 'loud'; SND.step = 0; }
     else if (k === 'spot') { if (near) SFX.spot(); if (mine) RD.shake = 0.3; } else if (k === 'hm') { if (near) SFX.alert(); }
     else if (k === 'cuff') { SFX.cuff(); RD.shake = 0.5; if (mine) { ME.mg = null; ME.hold = 0; ME.panel = false; G.toast('YOU ARE CAUGHT!'); } else G.toast(nm + ' IS CAUGHT!'); }
     else if (k === 'free') { SFX.free(); burst(x, y, 10, ['#c9d2ea', '#fff']); } else if (k === 'unlock') { if (near) SFX.unlock(); pop(x, y - 16, 'UNLOCKED', '#7dff9a'); }
     else if (k === 'vault') { SFX.vault(); RD.shake = 0.5; burst(x, y, 24, ['#ffd23a', '#fff0a0', '#c9d2ea'], 90); G.toast('THE VAULT IS OPEN!'); }
     else if (k === 'hack') { SFX.ok(); G.toast('LASERS OFF. CAMERAS OFF FOR 30 SECONDS.'); } else if (k === 'key') { SFX.ok(); G.toast((mine ? 'YOU' : nm) + ' FOUND THE KEYCARD'); }
+    else if (k === 'scrape') { SFX.crash(); if (mine) { RD.shake = 0.5; G.toast('TOO CLOSE TO THE TUNNEL WALL!'); } burst(x, y, 14, ['#ffd23a', '#fff', '#ff9a4a'], 90); }
     else if (k === 'black') { SFX.black(); G.toast('BLACKOUT!'); } else if (k === 'duck') { if (near) SFX.duck(); G.ducks.push({ x, y, t: 4 }); } else if (k === 'pop') { SFX.pop(); burst(x, y, 50, ['#ff6a5e', '#58d8ff', '#ffd23a', '#7dff9a', '#ff7ad8'], 130, 1.2); RD.shake = 0.25; }
-    else if (k === 'smoke') SFX.smoke(); else if (k === 'van') { SFX.honk(); G.toast('THE VAN IS MOVING'); } else if (k === 'cop') { SFX.alert(); G.toast('POLICE ON SITE!'); } else if (k === 'in') SFX.door();
+    else if (k === 'smoke') SFX.smoke(); else if (k === 'van') { SFX.honk(); G.toast('THE VAN IS MOVING'); } else if (k === 'cop') { SFX.alert(); G.toast(G.w.def.train ? 'POLICE JUMPED ON AT THE BACK!' : 'POLICE ON SITE!'); } else if (k === 'in') SFX.door();
     else if (k === 'chase') { SFX.van(); SND.mood = 'chase'; SND.step = 0; RD.parts = []; ME.mg = null; ME.panel = ME.map = false; } else if (k === 'crash') { SFX.crash(); G.flash = 1; RD.shake = 0.4; const [cx, cy] = RD.chaseVan || [200, 150]; burst(cx, cy, 26, ['#8fe09a', '#4aa35e', '#ffd23a', '#fff'], 120, 1); if (v) { G.lossT = 1.2; G.loss = v; } }
     else if (k === 'spin') SFX.crash(); else if (k === 'oil') SFX.oil(); else if (k === 'win') SFX.win(); else if (k === 'lose') SFX.lose();
   }
@@ -131,7 +134,8 @@ function heistMe(dt, S, folk) {
   if (ME.panel) { for (let i = 0; i < 6; i++) if (hit('Digit' + (i + 1))) { say(i); ME.panel = false; } } else for (let i = 0; i < 4; i++) if (hit('Digit' + (i + 1))) swap(i);
   if (me[0]) { ME.x = me[4]; ME.y = me[5]; ME.mv = 0; ME.hid = 0; ME.mg = null; }
   if (ME.mg) { miniGame(dt); ME.mv = 0; return; }
-  const still = me[0] || me[3] || ME.hid; let [sx, sy] = stick(); if (still) sx = sy = 0;
+  if (w.def.train) trainMe(dt, w, me);
+  const still = me[0] || me[3] || ME.hid || ME.stun > 0; let [sx, sy] = stick(); if (still) sx = sy = 0;
   const run = down('ShiftLeft', 'ShiftRight') || ME.run, moving = hyp(sx, sy) > 0.05, load = me[1] / SIM.cap({ role, bigbag: owns('bigbag') });
   if (moving) {
     const v = (run ? 104 : 62) * (role === 'driver' ? 1.13 : 1) * (1 - 0.3 * Math.min(1, load)); moveBody(w, ME, sx * v * dt, sy * v * dt, false); ME.a += angDiff(ME.a, Math.atan2(sy, sx)) * Math.min(1, dt * 14);
@@ -144,6 +148,11 @@ function heistMe(dt, S, folk) {
   if (t) { if (t.t > 0 && t.t < 1e9) { if (held && !(moving && t.t > 1)) { const was = ME.hold; ME.hold += dt; if ((was * 8 | 0) !== (ME.hold * 8 | 0)) SFX.tick(); if (ME.hold >= t.t) { ME.hold = 0; act(t); } } else ME.hold = 0; } else if (pressed) { if (t.full) { SFX.no(); G.toast('BAG IS FULL. DROP IT AT THE VAN.'); } else act(t); } }
   if (hit('KeyQ', '_abil')) ability();
   if (hit('KeyF', '_smoke')) { if (SAVE.stock.smoke > 0 && !still) { SAVE.stock.smoke--; save(); req('smoke'); } else { SFX.no(); if (!SAVE.stock.smoke) G.toast('NO SMOKE BOMBS. THE STORE HAS MORE.'); } }
+}
+function trainMe(dt, w, me) {                              // clacking rails, tunnel warnings, and the catwalk's one big danger
+  ME.stun = Math.max(0, ME.stun - dt); const t = G.clock, eta = G.eta = tunnelEta(w, t, ME.x), inT = inTunnel(w, t, ME.x); if ((G.clackT = (G.clackT || 0) - dt) <= 0) { G.clackT = 0.95; SFX.clack(); if (SAVE.set.shake) G.bump = 0.08; }
+  if (eta < 5 && !(G.etaWas < 5)) SFX.whistle(); G.etaWas = eta; if (inT && !G.wasT) SFX.whoosh(); G.wasT = inT; G.bump = Math.max(0, (G.bump || 0) - dt);
+  if (inT && onCatwalk(w, ME.x, ME.y) && !me[0] && !me[3] && !(ME.scr > t)) { ME.scr = t + 3; ME.stun = 1.3; req('scrape'); }
 }
 function miniGame(dt) {
   const m = ME.mg, near = hyp(m.t.x - ME.x, m.t.y - ME.y) < 34, S = G.S; m.bad = Math.max(0, m.bad - dt);
@@ -176,7 +185,8 @@ function results(S) {
   const r = G.res = { win: e.win, why: String(e.why || '').slice(0, 40), cash: num(e.cash, 0, 9e6, 0), quiet: e.quiet, t: num(e.t, 0, 9999, 0), coins: 0, t0: G.t, map: G.run.map, diff: G.run.diff, crew: G.endCrew || [], lines: [] };
   coins = clamp(coins, 0, 6000); r.lines.push(['YOUR CUT', coins]);
   if (e.win && e.quiet) r.lines.push(['NO ALARM BONUS', 'INCLUDED']);
-  if (G.run.day) { const k = TWIST_OF_DAY().key; if (SAVE.daily.key !== k) SAVE.daily = { key: k, best: 0, done: 0, streak: SAVE.daily.last === k - 1 ? SAVE.daily.streak || 0 : 0, last: SAVE.daily.last }; if (e.win && !SAVE.daily.done) { SAVE.daily.done = 1; SAVE.daily.streak = (SAVE.daily.streak || 0) + 1; SAVE.daily.last = k; coins += 150; r.lines.push(['DAILY JOB BONUS', 150]); } if (r.cash > (SAVE.daily.best || 0)) SAVE.daily.best = r.cash; r.daily = 1; }
+  if (G.run.day) { const k = TWIST_OF_DAY().key; if (SAVE.daily.key !== k) SAVE.daily = { key: k, best: 0, done: 0, streak: SAVE.daily.last === dayKey(-1) ? SAVE.daily.streak || 0 : 0, last: SAVE.daily.last }; if (e.win && !SAVE.daily.done) { SAVE.daily.done = 1; SAVE.daily.streak = (SAVE.daily.streak || 0) + 1; SAVE.daily.last = k; coins += 150; r.lines.push(['DAILY JOB BONUS', 150]); } if (r.cash > (SAVE.daily.best || 0)) SAVE.daily.best = r.cash; r.daily = 1; }
   if (e.win) { const id = MAPS[G.run.map].id + G.run.diff; r.rec = r.cash > (SAVE.best[id] || 0); if (r.rec) SAVE.best[id] = r.cash; SAVE.stats.wins++; SAVE.stats.cash += r.cash; if (e.quiet) SAVE.stats.ghost++; }
-  SAVE.stats.jobs++; SAVE.coins += coins; r.coins = coins; save(); G.sim = null; netSend({ sc: 'res', S: null, run: null, p: null, rq: null, vx: null }); SND.mood = 'menu'; go('result');
+  if (e.win) { const crewN = Math.max(1, r.crew.length); r.rank = BOARD.submit(MAPS[r.map].id, r, crewN); if (G.run.day) r.dayRank = BOARD.submit('d' + G.run.day, r, 1); }
+  SAVE.stats.jobs++; SAVE.coins += coins; r.coins = coins; save(); G.sim = null; netSend({ bd: BOARD.share(), sc: 'res', S: null, run: null, p: null, rq: null, vx: null }); SND.mood = 'menu'; go('result');
 }

@@ -1,0 +1,24 @@
+// Leaderboard: ranking, bad data, swapping scores between browsers, and the shared database inside Claude (stand-in).
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const { PeerServer } = require('peer'); PeerServer({ host: '127.0.0.1', port: 9200, path: '/' });
+const root=path.join(__dirname,'..'); http.createServer((q,r)=>{const u=q.url.split('?')[0],f=path.join(root,u==='/'?'index.html':u);fs.readFile(f,(e,d)=>{r.writeHead(e?404:200,{'content-type':f.endsWith('.js')?'text/javascript':'text/html'});r.end(d||'')})}).listen(8133);
+const U='http://localhost:8133/?peerhost=127.0.0.1&peerport=9200';let bad=0;const ok=(n,v)=>{if(!v)bad++;console.log((v?'PASS ':'FAIL ')+n)};
+const wait=async(p,f,a,ms=15000)=>{try{await p.waitForFunction(f,a,{timeout:ms});return true}catch(e){return false}};
+const stub=()=>{const K='fakedb';const me='id'+(sessionStorage.me=sessionStorage.me||Math.random().toString(36).slice(2,8));const can=!location.hash.includes('viewer');window.__me=me;
+ const all=()=>JSON.parse(localStorage.getItem(K)||'{}'),subs=[];const fire=()=>{const d=all();subs.forEach(f=>f({docs:Object.keys(d).map(id=>({id,exists:true,data:()=>d[id]})),metadata:{fromCache:false}}))};addEventListener('storage',e=>{if(e.key===K)fire()});
+ const db={doc:p=>({set:async v=>{const id=p.split('/')[1];if(!can||id!==me)throw{code:'invalid_argument'};JSON.stringify(v);const d=all();d[id]=v;localStorage.setItem(K,JSON.stringify(d));fire()}}),collection:()=>({limit:()=>({onSnapshot:f=>{subs.push(f);setTimeout(fire,20);return()=>{}}})})};
+ window.claude={use:async n=>n==='db'?db:n==='user'?{id:async()=>me,can:async()=>can}:null}};
+(async()=>{const b=await chromium.launch({args:['--disable-features=WebRtcHideLocalIpsWithMdns']});const errs=[];
+const mk=async(init,url=U,ctx)=>{const c=ctx||await b.newContext({viewport:{width:1280,height:720}});if(init&&!ctx)await c.addInitScript(init);const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));await p.goto(url);await p.waitForTimeout(400);return p};
+const sub=(p,name,k,cash,t)=>p.evaluate(([name,k,cash,t])=>{SAVE.name=name;save();const key=k==='day'?'d'+dayKey():k;return BOARD.submit(key,{cash,t,quiet:1,diff:1},1)},[name,k,cash,t]);
+const A=await mk(),B=await mk(),C=await mk();
+ok('first score ranks 1',await sub(A,'ANNA','day',30000,200)===1);ok('worse score does not replace',await sub(A,'ANNA','day',20000,100)===1&&await A.evaluate(()=>BOARD.list('d'+dayKey())[0].c)===30000);await sub(B,'BEN','day',41000,210);await sub(C,'CLEO','day',30000,150);await sub(C,'CLEO','train',90000,240);
+ok('junk is refused',await A.evaluate(()=>BOARD.merge([['x','BAD','bank',5,60,0,0,1,0],['aaaaaaaaaa','CHEAT','bank',99999999,60,0,0,1,0],['aaaaaaaaab','CHEAT','bank',50000,2,0,0,1,0],['aaaaaaaaac','X','nomap',500,60,0,0,1,0],['aaaaaaaaad','X','d20200101',500,60,0,0,1,0],null,7,['aaaaaaaaae',{},'bank','x']])===0));
+for(const p of [A,B]){await p.evaluate(()=>openBoard('title',0));await p.evaluate(()=>BOARD.sync())}
+ok('two browsers swap scores',await wait(A,()=>BOARD.list('d'+dayKey()).length===2)&&await wait(B,()=>BOARD.list('d'+dayKey()).length===2));ok('best is first',await A.evaluate(()=>BOARD.list('d'+dayKey())[0].n)==='BEN');
+await C.evaluate(()=>{openBoard('title',0);BOARD.sync()});ok('late one gets everything',await wait(C,()=>BOARD.list('d'+dayKey()).length===3));ok('equal money: faster wins',await C.evaluate(()=>BOARD.list('d'+dayKey()).map(e=>e.n).join())==='BEN,CLEO,ANNA');ok('map record spreads too',await wait(A,()=>BOARD.list('train').length===1));await C.waitForTimeout(300);
+await C.evaluate(()=>{BOARD.close();go('title')});await A.evaluate(()=>{BOARD.close();go('title')});await A.reload();await A.waitForTimeout(300);ok('scores survive a reload',await A.evaluate(()=>BOARD.list('d'+dayKey()).length)===3);
+const D=await mk();await D.evaluate(()=>{go('online');join('BORD')});await wait(D,()=>G.state==='lobby');await A.evaluate(()=>{go('online');join('BORD')});ok('playing together shares scores',await wait(D,()=>BOARD.list('d'+dayKey()).length===3));
+const ctx=await b.newContext({viewport:{width:1280,height:720}});await ctx.addInitScript(stub);const L='http://localhost:8133/';const E=await mk(null,L,ctx),F=await mk(null,L,ctx);await F.evaluate(()=>{SAVE.pid='ufffffffff1';BOARD.seen.clear()});await sub(E,'EVE','bank',50000,200);await F.waitForTimeout(300);await sub(F,'FAY','bank',60000,220);
+ok('Claude database: both see both',await wait(E,()=>BOARD.list('bank').map(e=>e.n).join()==='FAY,EVE')&&await wait(F,()=>BOARD.list('bank').length===2));const V=await mk(null,L+'#viewer',ctx);await V.evaluate(()=>{SAVE.pid='uvvvvvvvvv1';BOARD.seen.clear()});ok('view-only person reads, keeps own score locally',await wait(V,()=>BOARD.list('bank').length===2)&&await sub(V,'VAL','bank',55000,300)===2);
+ok('errors: '+errs.join('|'),!errs.length);await b.close();process.exit(bad?1:0)})();

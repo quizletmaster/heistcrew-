@@ -11,7 +11,7 @@ for (const [mi, d] of MAPS.entries()) {
   while (st.length) { const c = st.pop(); for (const k of [1, -1, W, -W]) { const n = c + k; if (n < 0 || n >= w.N || seen[n] || w.solid[n] || Math.abs(n % W - c % W) > 1) continue; seen[n] = 1; st.push(n); } }
   const ok = i => seen[i] || [1, -1, W, -W].some(k => seen[i + k]);
   const chk = (n, a, f) => a.forEach(o => { if (!ok(f(o))) { bad++; console.log('UNREACHABLE', d.name, n, f(o) % W, f(o) / W | 0); } });
-  chk('loot', w.loot, o => o.i); chk('hide', w.hides, o => o.i); chk('term', w.terms, o => o.i); chk('key', w.keys, o => (o.y / T | 0) * W + (o.x / T | 0)); chk('van', w.vans, o => (o.y / T | 0) * W + (o.x / T | 0));
+  chk('loot', w.loot, o => o.i); chk('hide', w.hides, o => o.i); chk('term', w.terms, o => o.i); chk('key', w.keys, o => (o.y / T | 0) * W + (o.x / T | 0)); for (const v of w.vans) { let hit = false; for (let i = 0; i < w.N && !hit; i++) if (seen[i] && Math.hypot(i % W * T + 8 - v.x, (i / W | 0) * T + 8 - v.y) < 38) hit = true; if (!hit) { bad++; console.log('VAN OUT OF REACH', d.name, v); } }
   for (const k in w.routes) for (const p of w.routes[k]) if (!seen[p[1] * W + p[0]]) { bad++; console.log('BAD ROUTE', d.name, k, p); }
   for (const c of d.cams) if (!w.wall[c[1] * W + c[0]]) { bad++; console.log('CAM NOT ON WALL', d.name, c); }
   for (const r of d.rooms) { const [x, y, rw, rh, , , , rows] = r; rows.forEach((s, k) => { if (s.length > rw || k >= rh) { bad++; console.log('ROW TOO BIG', d.name, r.slice(0, 4), k, s.length); } }); }

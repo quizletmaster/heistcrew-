@@ -14,12 +14,13 @@ const QS = new URLSearchParams(location.search);
 
 /* ---------- saves (this browser only) ---------- */
 const SAVE_KEY = 'heistcrew.v1';
-const SAVE = { name: '', coins: 0, own: {}, outfit: 'classic', van: 'black', stock: { smoke: 1, key: 1 }, best: {}, daily: {}, stats: { jobs: 0, wins: 0, cash: 0, ghost: 0 }, set: { music: 1, sfx: 1, shake: 1 }, help: 0 };
+const SAVE = { name: '', coins: 0, own: {}, outfit: 'classic', van: 'black', stock: { smoke: 1, key: 1 }, best: {}, daily: {}, stats: { jobs: 0, wins: 0, cash: 0, ghost: 0 }, set: { music: 1, sfx: 1, shake: 1 }, help: 0, pid: '' };
 try {
   const s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
   for (const k in SAVE) if (s[k] !== undefined && typeof s[k] === typeof SAVE[k]) SAVE[k] = (typeof s[k] === 'object') ? Object.assign(SAVE[k], s[k]) : s[k];
 } catch (e) { }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) { } }
+if (!/^[a-z0-9]{8,12}$/.test(SAVE.pid)) { SAVE.pid = 'u' + Array.from({ length: 10 }, () => (Math.random() * 36 | 0).toString(36)).join(''); save(); }
 if (!SAVE.name) { SAVE.name = ['ACE', 'BISHOP', 'COMET', 'DUKE', 'EMBER', 'FOX', 'GIZMO', 'JINX', 'MOXIE', 'PIXEL', 'ROOK', 'ZIGGY'][Math.random() * 12 | 0]; }
 
 /* ---------- canvas helpers ---------- */
@@ -111,6 +112,7 @@ const SFX = {
   duck() { tone(900, 0.1, 0.12, 'triangle', 700); setTimeout(() => tone(1300, 0.14, 0.12, 'triangle', -700), 130); }, pop() { hiss(0.25, 0.25, 1400); tone(200, 0.2, 0.15, 'square', 900); }, smoke() { hiss(0.7, 0.18, 900); },
   black() { tone(900, 0.7, 0.12, 'sawtooth', -860); }, van() { tone(90, 0.7, 0.2, 'sawtooth', 60); hiss(0.4, 0.06, 500); }, honk() { tone(392, 0.16, 0.08); tone(494, 0.16, 0.08); },
   crash() { hiss(0.35, 0.3, 700, 'lowpass'); tone(90, 0.3, 0.2, 'sawtooth', -50); }, oil() { tone(300, 0.2, 0.1, 'triangle', -180); }, ping() { tone(1200, 0.09, 0.07, 'triangle'); setTimeout(() => tone(1600, 0.12, 0.06, 'triangle'), 70); },
+  clack() { hiss(0.04, 0.05, 260, 'lowpass'); setTimeout(() => hiss(0.04, 0.04, 220, 'lowpass'), 90); }, whistle() { for (const f of [392, 494, 587]) { tone(f, 0.5, 0.035, 'triangle'); setTimeout(() => tone(f, 0.8, 0.035, 'triangle', -20), 560); } }, whoosh() { hiss(1.4, 0.22, 420, 'lowpass'); },
   win() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone(f, 0.18, 0.1), i * 95)); }, lose() { [392, 330, 262, 196].forEach((f, i) => setTimeout(() => tone(f, 0.28, 0.1, 'triangle'), i * 170)); }
 };
 /* A tiny step sequencer. Each mood has a tempo, bass line, lead and drum pattern (16 steps). */

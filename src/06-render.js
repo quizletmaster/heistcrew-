@@ -1,7 +1,9 @@
 /* ---------- painting the map once, light maps, and drawing the heist each frame ---------- */
-const CARPET = { bank: ['#2f6a66', '#275a58', '#c89a4a'], casino: ['#5a2a78', '#4b2266', '#ff5fa8'], museum: ['#7a2f3e', '#6a2735', '#e0b85a'], tower: ['#38506e', '#30455f', '#5fd0ff'], reserve: ['#6a2a26', '#5a2220', '#e0b03a'] };
+const CARPET = { bank: ['#2f6a66', '#275a58', '#c89a4a'], casino: ['#5a2a78', '#4b2266', '#ff5fa8'], train: ['#2f4c70', '#284262', '#e0b85a'], museum: ['#7a2f3e', '#6a2735', '#e0b85a'], tower: ['#38506e', '#30455f', '#5fd0ff'], reserve: ['#6a2a26', '#5a2220', '#e0b03a'] };
 function paintFloor(g, w, x, y, k, id) {
   const px = x * T, py = y * T, h = hash(x + ',' + y + id), r = (a, b, c, d, col) => { g.fillStyle = col; g.fillRect(px + a, py + b, c, d); };
+  if (k === '_') return;
+  if (k === 'P' || k === 'Y') { const c = k === 'P' ? '#7a8298' : '#666e86'; r(0, 0, 16, 16, c); for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if ((a + b) & 1) { r(a * 4 + 1, b * 4 + 1, 2, 1, shade(c, 0.22)); r(a * 4 + 1, b * 4 + 2, 2, 1, shade(c, -0.25)); } if (k === 'Y') { r(0, 13, 16, 3, '#2a3148'); for (let i = 0; i < 4; i++) r(i * 4, 13, 2, 2, '#ffd23a'); r(0, 0, 16, 1, '#2a3148'); } else { r(0, 0, 1, 16, shade(c, -0.3)); r(15, 0, 1, 16, shade(c, -0.3)); } return; }
   if (k === 'M') { const a = (x + y) & 1; r(0, 0, 16, 16, a ? '#d9d3e2' : '#8f86a6'); r(0, 0, 16, 1, a ? '#f3eff8' : '#a79fbc'); r(0, 0, 1, 16, a ? '#f3eff8' : '#a79fbc'); if (h % 3 === 0) { for (let i = 0; i < 6; i++) r(3 + i, 11 - i, 1, 1, a ? '#bdb5cc' : '#776f8e'); } if (h % 5 === 1) r(9, 4, 4, 1, a ? '#c5bed4' : '#7d7494'); }
   else if (k === 'C') { const c = CARPET[id]; r(0, 0, 16, 16, c[0]); for (let i = 0; i < 8; i++) r((i * 5 + y * 3) % 16, i * 2, 2, 1, c[1]); if ((x + y) % 2 === 0) { r(7, 7, 2, 2, c[2] + '88'); r(8, 6, 1, 4, c[2] + '55'); r(6, 8, 4, 1, c[2] + '55'); } }
   else if (k === 'R') { r(0, 0, 16, 16, '#a02848'); r(0, 0, 16, 16, (x + y) & 1 ? '#8c2140' : '#a02848'); for (let i = 0; i < 8; i++) { r(i, 7 - i, 1, 1, '#c0683c'); r(15 - i, 7 - i, 1, 1, '#c0683c'); r(i, 8 + i, 1, 1, '#c0683c'); r(15 - i, 8 + i, 1, 1, '#c0683c'); } r(6, 6, 4, 4, '#e0a04a'); r(7, 7, 2, 2, '#a02848'); }
@@ -19,11 +21,11 @@ function paintMap(w) {
   for (let y = 0; y < w.H; y++) for (let x = 0; x < w.W; x++) if (!w.wall[y * w.W + x]) paintFloor(g, w, x, y, w.floor[y * w.W + x], id);
   // puddles, a crosswalk and a drain outside
   const R = rng(hash(id));
-  for (let i = 0; i < 26; i++) { const x = R() * w.W * T, y = R() * w.H * T, k = (y / T | 0) * w.W + (x / T | 0); if (w.room[k] >= 0 || w.wall[k]) continue; const a = 6 + R() * 12, b = 2 + R() * 3; for (let q = -b | 0; q <= b; q++) { const hw = a * Math.sqrt(Math.max(0, 1 - (q / b) ** 2)); const yy = y + q | 0, tk = i2 => { const t = (yy / T | 0) * w.W + (i2 / T | 0); return t >= 0 && t < w.N && w.room[t] < 0 && !w.wall[t] && w.door[t] < 0; }; if (tk(x - hw) && tk(x + hw)) { r(x - hw | 0, yy, hw * 2 | 0, 1, '#6f86b8aa'); if (q < 0) r(x - hw * 0.5 | 0, yy, hw * 0.6 | 0, 1, '#a9c4ee66'); } } }
-  const front = w.doors.filter(d => d.ty === w.front); if (front.length) { const fx = front[0].tx * T - 8; for (let k = 0; k < 4; k++) r(fx + k * 12, (w.front + 3) * T + 3, 7, 3 * T, '#c9cbe0aa'); r(fx + 2, (w.front + 1) * T, 44, 12, '#7a2f3e'); r(fx + 4, (w.front + 1) * T + 2, 40, 8, '#a8455a'); }
+  if (!w.def.train) for (let i = 0; i < 26; i++) { const x = R() * w.W * T, y = R() * w.H * T, k = (y / T | 0) * w.W + (x / T | 0); if (w.room[k] >= 0 || w.wall[k]) continue; const a = 6 + R() * 12, b = 2 + R() * 3; for (let q = -b | 0; q <= b; q++) { const hw = a * Math.sqrt(Math.max(0, 1 - (q / b) ** 2)); const yy = y + q | 0, tk = i2 => { const t = (yy / T | 0) * w.W + (i2 / T | 0); return t >= 0 && t < w.N && w.room[t] < 0 && !w.wall[t] && w.door[t] < 0; }; if (tk(x - hw) && tk(x + hw)) { r(x - hw | 0, yy, hw * 2 | 0, 1, '#6f86b8aa'); if (q < 0) r(x - hw * 0.5 | 0, yy, hw * 0.6 | 0, 1, '#a9c4ee66'); } } }
+  const front = w.doors.filter(d => d.ty === w.front); if (front.length && !w.def.train) { const fx = front[0].tx * T - 8; for (let k = 0; k < 4; k++) r(fx + k * 12, (w.front + 3) * T + 3, 7, 3 * T, '#c9cbe0aa'); r(fx + 2, (w.front + 1) * T, 44, 12, '#7a2f3e'); r(fx + 4, (w.front + 1) * T + 2, 40, 8, '#a8455a'); }
   // soft contact shadows, then walls
   for (let y = 0; y < w.H; y++) for (let x = 0; x < w.W; x++) {
-    const i = y * w.W + x; if (w.wall[i]) continue;
+    const i = y * w.W + x; if (w.wall[i] || w.floor[i] === '_') continue;
     if (solidW(x, y - 1)) { r(x * T, y * T, T, 2, '#0a0c1c77'); r(x * T, y * T + 2, T, 2, '#0a0c1c44'); r(x * T, y * T + 4, T, 2, '#0a0c1c22'); }
     if (solidW(x - 1, y)) { r(x * T, y * T, 2, T, '#0a0c1c55'); r(x * T + 2, y * T, 1, T, '#0a0c1c2a'); }
     if (solidW(x + 1, y)) r(x * T + 14, y * T, 2, T, '#0a0c1c33');
@@ -45,6 +47,7 @@ function paintMap(w) {
   }
   // paintings, posters and notices along long bare walls
   for (let y = 1; y < w.H - 1; y++) for (let x = 1; x < w.W - 1; x++) { const i = y * w.W + x; if (!solidW(x, y) || isW(x, y + 1) || w.room[i + w.W] < 0) continue; const h = hash(x * 31 + y * 7 + id); if (h % 9 === 0 && !w.loot.some(l => l.i === i + w.W) && !w.cams.some(q => q.tx === x && q.ty === y)) { const q = h >> 5; r(x * T + 3, y * T + 6, 10, 7, INK); r(x * T + 4, y * T + 7, 8, 5, ['#d8784a', '#4a90c8', '#e0e0ec', '#5fae6a', '#c89a4a'][q % 5]); r(x * T + 5 + q % 3, y * T + 9, 4, 3, ['#ffe08a', '#1f3a5a', '#d8485a'][q % 3]); } }
+  if (w.def.train) locoArt(g, w.def.loco * T, r);
   if (w.dino) dinoArt(g, w.def.dino[0] * T, w.def.dino[1] * T, r);
   return c;
 }
@@ -66,7 +69,7 @@ const DINO = spr(110, 74, r => {
 function buildLight(w, tw) {
   const S = 4, cw = w.W * S, ch = w.H * S, R = new Float32Array(cw * ch), G = new Float32Array(cw * ch), B = new Float32Array(cw * ch), dim = tw === 1 ? 0.16 : 1;
   const inside = new Uint8Array(w.N); for (let i = 0; i < w.N; i++) inside[i] = w.room[i] >= 0 || (w.wall[i] && (w.room[i + w.W] >= 0 || w.room[i + 1] >= 0 || w.room[i - 1] >= 0)) ? 1 : 0;
-  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const k = inside[(y / S | 0) * w.W + (x / S | 0)], i = y * cw + x; const q = k && tw === 1 ? 0.6 : 1; R[i] = (k ? 58 : 66) * q; G[i] = (k ? 60 : 74) * q; B[i] = (k ? 96 : 122) * q; }
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) { const k = inside[(y / S | 0) * w.W + (x / S | 0)], i = y * cw + x; const q = k && tw === 1 ? 0.6 : 1; const o = w.def.train ? 1.75 : 1; R[i] = (k ? 58 : 66 * o) * q; G[i] = (k ? 60 : 74 * o) * q; B[i] = (k ? 96 : 122 * o) * q; }
   const wasOpen = w.doors.map(d => d.open); w.doors.forEach(d => d.open = false);
   const add = (lx, ly, col, pow, rad) => {
     const [cr, cg, cb] = hexRgb(col), x0 = Math.max(0, (lx - rad) / 4 | 0), x1 = Math.min(cw - 1, (lx + rad) / 4 | 0), y0 = Math.max(0, (ly - rad) / 4 | 0), y1 = Math.min(ch - 1, (ly + rad) / 4 | 0);
@@ -83,6 +86,7 @@ function buildLight(w, tw) {
     for (let a = 0; a < nx; a++) for (let b = 0; b < ny; b++) { let x = (rx + rw * (a + 0.5) / nx) * T, y = (ry + rh * (b + 0.5) / ny) * T; const i = (y / T | 0) * w.W + (x / T | 0); if (w.room[i] < 0) continue; if (w.sight[i]) y += T; add(x, y, col, li * 1.0 * dim, 104); }
   }
   for (const [x, y] of w.def.lamps) { add(x * T + 8, y * T + 14, '#ffc070', 0.95, 100); w.glows.push([x * T + 8, y * T - 12, '#ffd9a0', 20]); }
+  for (const [x, y] of w.def.bulbs || []) add(x * T + 8, y * T + 2, '#ffd9a0', 0.8, 56);
   const [st, sc, sx, sy] = w.def.sign; add(sx * T + 8, (sy + 1) * T + 6, sc, 0.75, 110);
   for (const o of w.objs) { if (o.c === 's') add(o.x, o.y + 6, '#ff9ad0', 0.32 * (tw === 1 ? 0.7 : 1), 30); if (o.c === 'v' || o.c === 'T') add(o.x, o.y + 6, '#4affd8', 0.3, 32); if (o.c === 'w' || o.c === 'm') add(o.x, o.y + 6, '#8ad8ff', 0.3, 32); }
   for (const l of w.loot) if (l.c === 'J' || l.c === 'G') add(l.x, l.y, l.c === 'G' ? '#ffd23a' : '#ffffff', 0.3, 26);
@@ -129,18 +133,20 @@ function drawHeist(g, W, H, st, dt) {
   const fit = (c, v, m) => m <= v ? (m - v) / 2 : clamp(c - v / 2, 0, m - v);
   let cx = Math.round(fit(RD.cam.x, W, w.W * T)), cy = Math.round(fit(RD.cam.y, H, w.H * T));
   if (RD.shake > 0) { RD.shake -= dt; if (SAVE.set.shake) { cx += Math.round((Math.random() - 0.5) * 5 * Math.min(1, RD.shake * 3)); cy += Math.round((Math.random() - 0.5) * 5 * Math.min(1, RD.shake * 3)); } }
+  if (w.def.train && G.bump > 0) cy += 1;
   RD.cx = cx; RD.cy = cy;
   g.fillStyle = '#0a0c1a'; g.fillRect(0, 0, W, H);
-  g.drawImage(RD.map, -cx, -cy);
+  if (w.def.train) trainBack(g, W, H, w, now, cx, cy);
+  g.drawImage(RD.map, -cx, -cy); if (w.def.train) trainFront(g, W, H, w, now, cx, cy);
   const on = (x, y, m = 40) => x > cx - m && y > cy - m && x < cx + W + m && y < cy + H + m;
   const eyeX = me.x, eyeY = me.y - 5, seen = (x, y) => me.van ? hyp(x - me.x, y - me.y) < 150 && los(w, eyeX, eyeY, x, y) : los(w, eyeX, eyeY, x, y);
   // laser bases
   for (const l of w.lasers) if (on(l.x, l.y)) { g.fillStyle = '#2a3148'; if (l.vert) g.fillRect(l.x - cx - 1, l.y - cy - 8, 2, 16); else g.fillRect(l.x - cx - 8, l.y - cy - 1, 16, 2); }
   // van spots: painted bays
-  w.vans.forEach((v, i) => { if (!on(v.x, v.y, 60)) return; g.fillStyle = i === S.v ? '#ffe08a66' : '#ffffff22'; const x = v.x - cx, y = v.y - cy; g.fillRect(x - 36, y - 20, 72, 1); g.fillRect(x - 36, y + 18, 72, 1); g.fillRect(x - 36, y - 20, 1, 39); g.fillRect(x + 35, y - 20, 1, 39); });
+  w.vans.forEach((v, i) => { if (w.def.train || !on(v.x, v.y, 60)) return; g.fillStyle = i === S.v ? '#ffe08a66' : '#ffffff22'; const x = v.x - cx, y = v.y - cy; g.fillRect(x - 36, y - 20, 72, 1); g.fillRect(x - 36, y + 18, 72, 1); g.fillRect(x - 36, y - 20, 1, 39); g.fillRect(x + 35, y - 20, 1, 39); });
   // everything that stands up, back to front
   const Q = [];
-  for (const o of w.objs) if (on(o.x, o.y)) { const s = furn(o.c, o.v); Q.push([o.y - 1, () => g.drawImage(s, Math.round(o.x - s.width / 2) - cx, o.y - s.height + 1 - cy)]); }
+  for (const o of w.objs) if (on(o.x, o.y)) { const s = furn(o.c === 't' && w.def.train ? 'q' : o.c, o.v); Q.push([o.y - 1, () => g.drawImage(s, Math.round(o.x - s.width / 2) - cx, o.y - s.height + 1 - cy)]); }
   for (const d of w.doors) if (on(d.x, d.y)) Q.push([d.ty * T + (d.vert ? 15 : 12), () => doorDraw(g, d, cx, cy)]);
   if (w.dino && on(w.dino.x, w.dino.y, 80)) Q.push([w.dino.y - 6, () => g.drawImage(DINO, w.dino.x - 52 - cx, w.dino.y - 66 - cy)]);
   for (const [lx, ly] of w.def.lamps) { const x = lx * T + 8, y = ly * T + 14; if (on(x, y, 60)) Q.push([y, () => g.drawImage(lampPost, x - 6 - cx, y - 44 - cy)]); }
@@ -148,8 +154,8 @@ function drawHeist(g, W, H, st, dt) {
   if (w.key && !S.ke && seen(w.key.x, w.key.y)) Q.push([w.key.y, () => g.drawImage(KEYCARD, w.key.x - 7 - cx, w.key.y - 6 - cy - (now * 2 % 2 | 0))]);
   for (const b of S.b) if (on(b[1], b[2])) Q.push([b[2], () => g.drawImage(sack[1], b[1] - 9 - cx, b[2] - 15 - cy)]);
   for (const d of st.ducks) Q.push([d.y, () => g.drawImage(DUCK, d.x - 7 - cx, d.y - 12 - cy - Math.abs(Math.sin(now * 9)) * 3 | 0)]);
-  const v = w.vans[S.v], vk = st.van; let vx = v.x; if (S.vt > 0) vx += S.vt * S.vt * 60;
-  if (on(vx, v.y, 90)) Q.push([v.y + 14, () => { g.fillStyle = '#0a0c1c66'; g.fillRect(vx - 32 - cx | 0, v.y + 12 - cy, 64, 6); g.drawImage(ART.vanL[vk] || ART.vanL.black, vx - 33 - cx | 0, v.y - 25 - cy - (S.vt > 0 ? (now * 14 | 0) % 2 : 0)); }]);
+  const v = w.vans[S.v], vk = st.van; let vx = v.x; const east = !!w.def.train; if (S.vt > 0) vx += S.vt * S.vt * (east ? -60 : 60);
+  if (on(vx, v.y, 90)) Q.push([v.y + 14, () => { g.fillStyle = '#0a0c1c66'; g.fillRect(vx - 32 - cx | 0, v.y + 12 - cy, 64, 6); const lib = east ? ART.vans : ART.vanL; g.drawImage(lib[vk] || lib.black, vx - 33 - cx | 0, v.y - 25 - cy - (S.vt > 0 || east ? (now * 14 | 0) % 2 : 0)); }]);
   const hidden = [];
   for (const q of st.guards) {
     const vis = on(q.x, q.y) && seen(q.x, q.y - 5); q.vis = vis; if (!vis) { hidden.push(q); continue; }
@@ -174,12 +180,12 @@ function drawHeist(g, W, H, st, dt) {
   for (const s of S.sm) for (let i = 0; i < 16; i++) { const a = i * 2.4 + s[0], r = 6 + (i * 7 % 22), k = Math.min(1, s[2]), sz = (9 + (i % 4) * 3) * k; g.fillStyle = i % 3 ? '#8d94b4d0' : '#b9c0dcd0'; const x = s[0] + Math.cos(a + now * 0.3) * r - cx, y = s[1] - 8 + Math.sin(a + now * 0.3) * r * 0.75 - cy; g.fillRect(x - sz / 2 | 0, y - sz / 2 + 2 | 0, sz | 0, sz - 4 | 0); g.fillRect(x - sz / 2 + 2 | 0, y - sz / 2 | 0, sz - 4 | 0, sz | 0); }
 
   /* light */
-  const L = RD.light.g; L.globalCompositeOperation = 'source-over'; L.fillStyle = '#323868'; L.fillRect(0, 0, W, H); L.imageSmoothingEnabled = true; L.drawImage(RD.lmap, -cx, -cy, w.W * T, w.H * T); L.globalCompositeOperation = 'lighter';
+  const L = RD.light.g; L.globalCompositeOperation = 'source-over'; L.fillStyle = w.def.train ? '#7382d2' : '#323868'; L.fillRect(0, 0, W, H); L.imageSmoothingEnabled = true; L.drawImage(RD.lmap, -cx, -cy, w.W * T, w.H * T); if (w.def.train) tunnelDark(L, H, w, now, cx); L.globalCompositeOperation = 'lighter'; if (w.def.train) tunnelLamps(L, W, w, now, cx, cy);
   const glow = (x, y, col, r, a = 1) => { L.globalAlpha = a; L.drawImage(blob(col, r), x - r - cx | 0, y - r - cy | 0); L.globalAlpha = 1; };
   if (S.al) { const k = 0.5 + 0.5 * Math.sin(now * 7); L.fillStyle = `rgba(150,10,24,${0.25 + k * 0.45})`; L.fillRect(0, 0, W, H); }
   for (const p of st.folk) if (!p.van && !p.hid) glow(p.x, p.y - 8, p.me ? '#8a92c8' : ROLES[p.ri].col, p.me ? 58 : 34, st.tw === 1 && p.me ? 0.95 : 0.5);
-  if (S.vt <= 0) { glow(v.x - 48, v.y + 6, '#fff0b0', 44, 0.8); glow(v.x + 34, v.y + 4, '#ff5a5a', 22, 0.7); }
-  for (const q of st.guards) { if (q.st === 5) continue; if (!q.vis && role !== 'lookout') continue; L.save(); conePath(L, w, q.x, q.y - 4, q.a, q.st === 3 ? 0.7 : VIEW.ga, VIEW.gr, cx, cy); const gr = L.createRadialGradient(q.x - cx, q.y - cy, 4, q.x - cx, q.y - cy, VIEW.gr); gr.addColorStop(0, 'rgba(255,240,190,.75)'); gr.addColorStop(0.7, 'rgba(255,225,150,.4)'); gr.addColorStop(1, 'rgba(255,220,140,.08)'); L.fillStyle = gr; L.fill(); L.restore(); }
+  if (S.vt <= 0) { const k = w.def.train ? -1 : 1; glow(v.x - 48 * k, v.y + 6, '#fff0b0', 44, 0.8); glow(v.x + 34 * k, v.y + 4, '#ff5a5a', 22, 0.7); }
+  for (const q of st.guards) { if (q.st === 5) continue; if (!q.vis && role !== 'lookout') continue; L.save(); const gr0 = guardRange(w, now, q); conePath(L, w, q.x, q.y - 4, q.a, q.st === 3 ? 0.7 : VIEW.ga, gr0, cx, cy); const gr = L.createRadialGradient(q.x - cx, q.y - cy, 4, q.x - cx, q.y - cy, gr0); gr.addColorStop(0, 'rgba(255,240,190,.75)'); gr.addColorStop(0.7, 'rgba(255,225,150,.4)'); gr.addColorStop(1, 'rgba(255,220,140,.08)'); L.fillStyle = gr; L.fill(); L.restore(); }
   L.globalCompositeOperation = 'source-over';
   g.globalCompositeOperation = 'multiply'; g.drawImage(RD.light, 0, 0); g.globalCompositeOperation = 'source-over';
 
@@ -193,7 +199,7 @@ function drawHeist(g, W, H, st, dt) {
     if (det > 0) meter(g, x, y - 9, det / 100, '#ff4a5a');
   });
   // flashlight beams: drawn on top so they read on bright floors too
-  for (const q of st.guards) { if (q.st === 5 || (!q.vis && role !== 'lookout') || !on(q.x, q.y, 130)) continue; const hot = q.st === 3 || q.det > 0.45; conePath(g, w, q.x, q.y - 4, q.a, q.st === 3 ? 0.7 : VIEW.ga, VIEW.gr, cx, cy); g.fillStyle = hot ? '#ff7a3a33' : '#ffe25a2b'; g.fill(); g.strokeStyle = hot ? '#ff8a4a88' : '#ffe88a66'; g.stroke(); }
+  for (const q of st.guards) { if (q.st === 5 || (!q.vis && role !== 'lookout') || !on(q.x, q.y, 130)) continue; const hot = q.st === 3 || q.det > 0.45; conePath(g, w, q.x, q.y - 4, q.a, q.st === 3 ? 0.7 : VIEW.ga, guardRange(w, now, q), cx, cy); g.fillStyle = hot ? '#ff7a3a33' : '#ffe25a2b'; g.fill(); g.strokeStyle = hot ? '#ff8a4a88' : '#ffe88a66'; g.stroke(); }
   const [sText, sCol, sx, sy] = w.def.sign, SX = sx * T + 8 - cx, SY = sy * T + 6 - cy; if (SX > -80 && SX < W + 80 && SY > -20 && SY < H + 20) { const tw = textW(sText) + 8; g.fillStyle = '#0b0d1cdd'; g.fillRect(SX - tw / 2 | 0, SY - 14, tw, 12); const fl = (now * 1.3 % 7) < 0.12; g.globalAlpha = 0.5; g.drawImage(blob(sCol, 40), SX - 60, SY - 32, 120, 48); g.globalAlpha = 1; text(g, sText, SX, SY - 11, fl ? '#555b77' : sCol, 1, 'center', null); }
 
   /* what you cannot see stays dark */
@@ -202,8 +208,9 @@ function drawHeist(g, W, H, st, dt) {
     const n = 260, far = hyp(W, H); for (let i = 0; i <= n; i++) { const a = i / n * TAU, d = cast(w, eyeX, eyeY, a, far) + 15; F[i ? 'lineTo' : 'moveTo']((eyeX + Math.cos(a) * d - cx) / 2, (eyeY + Math.sin(a) * d - cy) / 2); } F.fill();
     g.imageSmoothingEnabled = true; g.drawImage(RD.fog, 0, 0, fw * 2, fh * 2); g.imageSmoothingEnabled = false;
   }
-  // rain on everything outdoors
-  g.fillStyle = '#a9c0ff55'; const seedT = now * 420; for (let i = 0; i < 110; i++) { const wx = ((RAIN[i][0] * (W + 40) - now * 60 - cx) % (W + 40) + W + 40) % (W + 40) + cx - 20, wy = ((RAIN[i][1] * (H + 20) + seedT * (0.8 + (i % 5) * 0.08) - cy) % (H + 20) + H + 20) % (H + 20) + cy - 10, k = (wy / T | 0) * w.W + (wx / T | 0); if (wx < 0 || wy < 0 || wx >= w.W * T || wy >= w.H * T || (w.room[k] < 0 && !w.wall[k])) g.fillRect(wx - cx | 0, wy - cy | 0, 1, 5); }
+  // rain on everything outdoors, or snow whipping past the train
+  if (w.def.train) snowfall(g, W, H, w, now, cx, cy); else {
+  g.fillStyle = '#a9c0ff55'; const seedT = now * 420; for (let i = 0; i < 110; i++) { const wx = ((RAIN[i][0] * (W + 40) - now * 60 - cx) % (W + 40) + W + 40) % (W + 40) + cx - 20, wy = ((RAIN[i][1] * (H + 20) + seedT * (0.8 + (i % 5) * 0.08) - cy) % (H + 20) + H + 20) % (H + 20) + cy - 10, k = (wy / T | 0) * w.W + (wx / T | 0); if (wx < 0 || wy < 0 || wx >= w.W * T || wy >= w.H * T || (w.room[k] < 0 && !w.wall[k])) g.fillRect(wx - cx | 0, wy - cy | 0, 1, 5); } }
 
   /* role sight: shapes seen through walls */
   if (role === 'lookout') for (const q of hidden) if (on(q.x, q.y)) { const s = person(q.cop ? 'cop' : 'guard', '#7a9bff', dirOf(q.a), 0); g.globalAlpha = 0.75; g.drawImage(tint(s, '#ffd23a'), Math.round(q.x) - 10 - cx, Math.round(q.y) - 25 - cy); g.globalAlpha = 1; }
@@ -235,8 +242,9 @@ function dirOf(a) { const k = Math.round(a / (Math.PI / 2)); return [1, 0, 3, 2]
 function drawChase(g, W, H, st) {
   const ch = st.ch, now = st.t, rw = Math.min(W * 0.62, 300), x0 = (W - rw) / 2 | 0, scroll = ch.t * ch.sp, vy = H * 0.6 | 0, X = f => x0 + f * rw;
   g.fillStyle = '#23274a'; g.fillRect(0, 0, W, H);
-  // buildings either side
-  for (const side of [0, 1]) for (let i = -1; i < 7; i++) { const seg = Math.floor(scroll / 90) - i, y = H - ((seg * 90 - scroll) + H * 0.4) - 90, h = hash(seg * 2 + side), bw = x0 - 22, bx = side ? x0 + rw + 22 : 0, c = ['#3a2f5e', '#2f3f6e', '#4a2f58', '#2c4a5e'][h % 4]; g.fillStyle = c; g.fillRect(bx, y | 0, bw, 86); g.fillStyle = shade(c, 0.18); g.fillRect(bx, y | 0, bw, 3); g.fillStyle = shade(c, -0.3); g.fillRect(bx, (y | 0) + 80, bw, 6); for (let a = 0; a < bw - 12; a += 14) for (let b = 0; b < 4; b++) { const l = hash(seg * 77 + a * 3 + b + side) % 5; g.fillStyle = l === 0 ? '#ffe08a' : l === 1 ? '#7ae0ff' : shade(c, -0.25); g.fillRect(bx + 6 + a, (y | 0) + 10 + b * 17, 7, 9); } if (h % 3 === 0 && bw > 60) { const nx = side ? bx + 4 : bw - 14, nc = ['#ff5fa8', '#7dff9a', '#58d8ff'][h % 7 % 3]; g.fillStyle = INK; g.fillRect(nx, (y | 0) + 12, 10, 50); g.fillStyle = nc; g.fillRect(nx + 2, (y | 0) + 14, 6, 46); g.fillStyle = INK; for (let q = 0; q < 5; q++) g.fillRect(nx + 3, (y | 0) + 18 + q * 9, 4, 4); } }
+  // buildings either side, or snowy pines after the train job
+  if (st.snow) { g.fillStyle = '#aebfe0'; g.fillRect(0, 0, W, H); for (let i = -1; i < 9; i++) for (const side of [0, 1]) { const seg = Math.floor(scroll / 46) - i, y = H - ((seg * 46 - scroll) + H * 0.4) - 46, h = hash(seg * 5 + side), n = Math.max(1, (x0 - 22) / 40 | 0); for (let k = 0; k <= n; k++) { const q = hash(h + k * 31); if (q % 5 === 0) continue; const px = (side ? x0 + rw + 24 : -14) + k * 38 + q % 14; g.drawImage(PINES[q % 3], px | 0, y + (q >> 4) % 20 | 0); } } }
+  else for (const side of [0, 1]) for (let i = -1; i < 7; i++) { const seg = Math.floor(scroll / 90) - i, y = H - ((seg * 90 - scroll) + H * 0.4) - 90, h = hash(seg * 2 + side), bw = x0 - 22, bx = side ? x0 + rw + 22 : 0, c = ['#3a2f5e', '#2f3f6e', '#4a2f58', '#2c4a5e'][h % 4]; g.fillStyle = c; g.fillRect(bx, y | 0, bw, 86); g.fillStyle = shade(c, 0.18); g.fillRect(bx, y | 0, bw, 3); g.fillStyle = shade(c, -0.3); g.fillRect(bx, (y | 0) + 80, bw, 6); for (let a = 0; a < bw - 12; a += 14) for (let b = 0; b < 4; b++) { const l = hash(seg * 77 + a * 3 + b + side) % 5; g.fillStyle = l === 0 ? '#ffe08a' : l === 1 ? '#7ae0ff' : shade(c, -0.25); g.fillRect(bx + 6 + a, (y | 0) + 10 + b * 17, 7, 9); } if (h % 3 === 0 && bw > 60) { const nx = side ? bx + 4 : bw - 14, nc = ['#ff5fa8', '#7dff9a', '#58d8ff'][h % 7 % 3]; g.fillStyle = INK; g.fillRect(nx, (y | 0) + 12, 10, 50); g.fillStyle = nc; g.fillRect(nx + 2, (y | 0) + 14, 6, 46); g.fillStyle = INK; for (let q = 0; q < 5; q++) g.fillRect(nx + 3, (y | 0) + 18 + q * 9, 4, 4); } }
   g.fillStyle = '#7d7f98'; g.fillRect(x0 - 22, 0, 22, H); g.fillRect(x0 + rw, 0, 22, H); g.fillStyle = '#5e6078'; for (let y = -((-scroll) % 24 + 24) % 24; y < H + 24; y += 24) { const yy = (y + scroll % 24) | 0; g.fillRect(x0 - 22, yy, 22, 1); g.fillRect(x0 + rw, yy, 22, 1); }
   g.fillStyle = '#3c3f5a'; g.fillRect(x0, 0, rw, H); g.fillStyle = '#f0ecd8'; g.fillRect(x0 + 2, 0, 2, H); g.fillRect(x0 + rw - 4, 0, 2, H);
   g.fillStyle = '#c9cbe0'; for (let l = 1; l < 5; l++) for (let y = -40; y < H + 40; y += 40) g.fillRect(x0 + rw * l / 5 - 1 | 0, y + scroll % 40 | 0, 2, 18);

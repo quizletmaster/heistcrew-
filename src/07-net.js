@@ -24,7 +24,7 @@ function loadPeer() {
 }
 function peerRoom(Peer, name) {
   const conf = { debug: 0 }; if (QS.get('peerhost')) Object.assign(conf, { host: QS.get('peerhost'), port: +QS.get('peerport') || 9000, path: '/', secure: false });
-  const hubId = 'heistcrew-v1-' + name, conns = new Map(), members = new Map(), subs = new Set();
+  const hubId = 'heistcrew-v1-' + name, crowd = name === 'hc-board' ? 24 : 5, conns = new Map(), members = new Map(), subs = new Set();
   let peer = null, me = '', hub = false, link = null, left = false, mine = {}, outT = null, allT = null, snap = [], dirty = false;
   const tell = () => { snap = [...members].map(([id, p]) => ({ peer: id, sameTab: id === me, isMe: id === me, presence: p })); for (const f of subs) try { f({ peers: snap }); } catch (e) { } };
   const safe = v => { try { return v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length < 6000 ? v : {}; } catch (e) { return {}; } };
@@ -36,7 +36,7 @@ function peerRoom(Peer, name) {
     h.on('open', id => {
       done = true; peer = h; me = id; hub = true; link = null; members.clear(); members.set(me, mine); tell();
       h.on('connection', c => {
-        c.on('open', () => { if (conns.size >= 5) { try { c.close(); } catch (e) { } return; } conns.set(c.peer, c); cast_(); });
+        c.on('open', () => { if (conns.size >= crowd) { try { c.close(); } catch (e) { } return; } conns.set(c.peer, c); cast_(); });
         c.on('data', d => { if (d && d.t === 'p' && conns.has(c.peer)) { members.set(c.peer, safe(d.p)); tell(); cast_(); } });
         const gone = () => { if (conns.delete(c.peer)) { members.delete(c.peer); tell(); cast_(); } }; c.on('close', gone); c.on('error', gone);
       });
@@ -49,7 +49,7 @@ function peerRoom(Peer, name) {
       p.on('open', id => {
         const c = p.connect(hubId, { reliable: true });
         c.on('open', () => { up = true; peer = p; me = id; hub = false; link = c; members.clear(); members.set(me, mine); c.send({ t: 'p', p: mine }); tell(); ok(); });
-        c.on('data', d => { if (d && d.t === 'all' && Array.isArray(d.m)) { members.clear(); for (const e of d.m.slice(0, 8)) if (Array.isArray(e) && typeof e[0] === 'string') members.set(e[0], e[0] === me ? mine : safe(e[1])); members.set(me, mine); tell(); } });
+        c.on('data', d => { if (d && d.t === 'all' && Array.isArray(d.m)) { members.clear(); for (const e of d.m.slice(0, crowd + 2)) if (Array.isArray(e) && typeof e[0] === 'string') members.set(e[0], e[0] === me ? mine : safe(e[1])); members.set(me, mine); tell(); } });
         c.on('close', () => { if (left || !up) return; link = null; try { p.destroy(); } catch (x) { } setTimeout(() => start().catch(() => { }), 150 + Math.random() * 900); });
         setTimeout(() => fail({ type: 'peer-unavailable' }), 9000);
       });

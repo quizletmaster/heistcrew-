@@ -50,7 +50,7 @@ const SIM = {
     if (!s.vanT) for (const p of act) { const q = s.pl[p.id]; if (q.load && near2(p, v, 40)) { s.sec += q.val; SIM.ev(s, 'drop', p.x, p.y, p.id, q.val); q.load = q.val = 0; } }
     s.tm -= dt;
     if (s.loudIn > 0 && (s.loudIn -= dt) <= 0) SIM.alarm(s, 'guard', 0, 0);
-    if (s.loud) { s.copT -= dt; if (s.copT <= 0 && s.cops < 1 + s.run.diff) { s.copT = s.D.cop; s.cops++; const far = w.vans.map((q, i) => [Math.min(...act.map(p => hyp(p.x - q.x, p.y - q.y)), 9e9), i]).sort((a, b) => b[0] - a[0])[0][1], q = w.vans[far]; const all = Object.values(w.routes).flat(), c = SIM.guard(q.x + 20, q.y - 20, [0, 1, 2, 3].map(() => all[s.R() * all.length | 0]), 1); s.guards.push(c); if (act.length) { const p = act[s.R() * act.length | 0]; SIM.goto(s, c, p.x, p.y, 2); } SIM.ev(s, 'cop', q.x, q.y); } }
+    if (s.loud) { s.copT -= dt; if (s.copT <= 0 && s.cops < 1 + s.run.diff) { s.copT = s.D.cop; s.cops++; const far = w.vans.map((q, i) => [Math.min(...act.map(p => hyp(p.x - q.x, p.y - q.y)), 9e9), i]).sort((a, b) => b[0] - a[0])[0][1], q = w.vans[far]; const all = Object.values(w.routes).flat(), at = w.copAt(q), c = SIM.guard(at.x, at.y, [0, 1, 2, 3].map(() => all[s.R() * all.length | 0]), 1); s.guards.push(c); if (act.length) { const p = act[s.R() * act.length | 0]; SIM.goto(s, c, p.x, p.y, 2); } SIM.ev(s, 'cop', q.x, q.y); } }
     const inV = folk.filter(p => s.pl[p.id].van), cuffed = folk.filter(p => s.pl[p.id].cuff);
     if (folk.length && cuffed.length === folk.length && !cuffed.some(p => s.pl[p.id].key > 0)) return SIM.finish(s, 0, 'EVERYONE GOT CAUGHT');
     if (inV.length && !act.length && s.sec >= s.quota && !s.vanT) { s.go += dt; if (s.go > (cuffed.length ? 6 : 2.2)) return CHASE.start(s, inV); } else s.go = 0;
@@ -77,6 +77,7 @@ const SIM = {
       else if (k === 'slip' && q.cuff) { q.cuff = 0; q.safe = 4; SIM.ev(s, 'free', q.x, q.y, p.id); }
       else if (k === 'noise' && ok) SIM.noise(s, p.x, p.y, num(a, 0, 140, 0));
       else if (k === 'trip' && ok && !s.lasOff && !s.camOff) SIM.alarm(s, 'laser', p.x, p.y);
+      else if (k === 'scrape' && ok) { if (q.load) { s.bags.push([s.bagId++, Math.round(p.x), Math.round(p.y), q.val, q.load]); q.load = q.val = 0; } SIM.noise(s, p.x, p.y, 80); SIM.ev(s, 'scrape', p.x, p.y, p.id); }
       else if (k === 'smoke' && ok) { s.smokes.push([Math.round(p.x), Math.round(p.y), 8]); if (s.smokes.length > 10) s.smokes.shift(); SIM.ev(s, 'smoke', p.x, p.y, p.id); }
       else if (k === 'black') { s.camOff = Math.max(s.camOff, 8); SIM.ev(s, 'black', p.x, p.y, p.id); }
       else if (k === 'duck') { const x = num(a, 0, w.W * T, p.x), y = num(b, 0, w.H * T, p.y); SIM.ev(s, 'duck', x, y, p.id); for (const g of s.guards) if (g.st !== 3 && g.st !== 5 && hyp(g.x - x, g.y - y) < 150) SIM.goto(s, g, x, y, 2); }
@@ -88,7 +89,7 @@ const SIM = {
     const w = s.w;
     if (g.st === 5) { g.stun -= dt; if (g.stun <= 0) { g.st = 4; g.look = 0; g.wait = 2; } return; }
     // eyes
-    let best = null, bd = 1e9, gain = 0; const chasing = g.st === 3, range = chasing ? 170 : VIEW.gr, half = chasing ? 1.2 : VIEW.ga;
+    let best = null, bd = 1e9, gain = 0; const chasing = g.st === 3, range = (chasing ? 170 : VIEW.gr) * (inTunnel(w, s.t, g.x) ? 0.55 : 1), half = chasing ? 1.2 : VIEW.ga;
     for (const p of act) {
       const q = s.pl[p.id]; if (q.safe > 0 || p.hid) continue;
       const out = w.room[(p.y / T | 0) * w.W + (p.x / T | 0)] < 0; if (out && !s.loud && !chasing) continue;

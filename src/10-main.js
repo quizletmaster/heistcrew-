@@ -21,6 +21,7 @@ cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up)
 
 let last = performance.now(), folkL = [];
 function step(now, draw) {
+  if (NET.room) BOARD.hear();
   const dt = clamp((now - last) / 1000, 0, draw ? 0.1 : 1.1); last = now; G.t += dt; G.msgT = Math.max(0, G.msgT - dt); musicTick();
   if (G.state === 'play') { if (G.tap2) { G.tap[G.tap2] = 1; G.tap2 = null; } if (hit('Escape') && !ME.mg) { if (ME.map || ME.panel) ME.map = ME.panel = false; else G.quit = !G.quit; } folkL = playTick(dt); }
   else if (NET.room && G.state === 'lobby' && !draw) { G.hb = (G.hb || 0) + 1; }
@@ -30,7 +31,7 @@ function step(now, draw) {
     const S = G.S; if (!S) { drawCity(g, W, H, G.t, 1); text(g, 'JOINING THE JOB...', W / 2, H / 2, C.hi, 2, 'center'); if (btn(g, 'q', W / 2 - 40, H / 2 + 30, 80, 20, 'LEAVE')) quitJob(); }
     else {
       const chase = S.ch && S.ph !== 'heist', drv = folkL.find(f => f.id === (S.ch && S.ch.dr)); let vn = drv ? (drv.me ? SAVE.van : drv.vn) : 'black'; if (!chase) { const h = netList()[0]; vn = h.me ? SAVE.van : h.p.vn; } if (!VANS.includes(vn)) vn = 'black';
-      if (chase) { g.save(); if (RD.shake > 0 && SAVE.set.shake) g.translate((Math.random() - 0.5) * 5 | 0, (Math.random() - 0.5) * 5 | 0); drawChase(g, W, H, { ch: Object.assign({}, S.ch, { t: G.ct || S.ch.t }), t: G.t, road: G.road || [], cops: Object.values(G.cv), vx: G.vx == null ? 0.5 : G.vx, lean: ME.lean, van: vn, flash: G.flash }); g.restore(); RD.shake = Math.max(0, RD.shake - dt); }
+      if (chase) { g.save(); if (RD.shake > 0 && SAVE.set.shake) g.translate((Math.random() - 0.5) * 5 | 0, (Math.random() - 0.5) * 5 | 0); drawChase(g, W, H, { ch: Object.assign({}, S.ch, { t: G.ct || S.ch.t }), t: G.t, road: G.road || [], cops: Object.values(G.cv), vx: G.vx == null ? 0.5 : G.vx, lean: ME.lean, van: vn, flash: G.flash, snow: !!G.w.def.train }); g.restore(); RD.shake = Math.max(0, RD.shake - dt); }
       else { const me = folkL.find(f => f.me) || { x: ME.x, y: ME.y, a: 0 }; me.x = ME.x; me.y = ME.y; me.a = ME.a; const a = Object.assign({}, S, {}); drawHeist(g, W, H, { S: a, me, folk: folkL, guards: G.gv, t: G.clock, role: ROLES[G.role].id, tw: G.run.tw, van: vn, ducks: G.ducks }, dt); if (ME.hid) { g.fillStyle = 'rgba(6,8,22,.45)'; g.fillRect(0, 0, W, H); text(g, 'HIDING', W / 2, H / 2 - 60, C.hi, 2, 'center'); } }
       UI.block = !!G.quit; hud(g, W, H, folkL); UI.block = false;
       if (S.end && !chase) { g.fillStyle = 'rgba(40,6,18,.5)'; g.fillRect(0, 0, W, H); text(g, 'BUSTED!', W / 2, H / 2 - 24, C.red, 5, 'center'); text(g, S.end.why, W / 2, H / 2 + 20, '#fff', 1, 'center'); }
@@ -48,4 +49,4 @@ function frame(now) { requestAnimationFrame(frame); try { step(now, true); } cat
 function tickHidden() { if (document.hidden && NET.room) try { step(performance.now(), false); } catch (e) { } }
 try { const wk = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' }))); wk.onmessage = tickHidden; wk.onerror = () => { }; } catch (e) { setInterval(tickHidden, 250); }
 addEventListener('pagehide', () => netLeave());
-buildArt(); fit(); NET.mine = Object.assign({ id: MYID, j: 1 }, base()); requestAnimationFrame(frame);
+buildArt(); BOARD.load(); if (inClaude) BOARD.openDb(); fit(); NET.mine = Object.assign({ id: MYID, j: 1 }, base()); requestAnimationFrame(frame);
